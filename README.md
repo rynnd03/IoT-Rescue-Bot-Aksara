@@ -1,7 +1,3 @@
-# IoT-Rescue-Bot-Aksara
-Development of an ESP32-Based IoT Mobile Robot with Sensor Monitoring, MQTT Communication, and Remote Control.
-# IoT Rescue Bot Aksara
-
 ## Project Description
 IoT Rescue Bot Aksara is an ESP32-based mobile robot developed for the Internet of Things course. This project integrates sensors, actuators, MQTT communication, and a web-based dashboard for remote monitoring and control.
 
