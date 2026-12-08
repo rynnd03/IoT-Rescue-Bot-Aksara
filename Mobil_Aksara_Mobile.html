@@ -1,0 +1,1593 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>AKSARA HOLO-HUD - Mobil Aksara</title>
+<meta name="theme-color" content="#030B1C">
+
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --bg-deep: #030B1C;
+  --holo-cyan: #168BFF;
+  --holo-cyan-dim: rgba(22,139,255,0.15);
+  --holo-purple: #315BFF;
+  --panel-bg: rgba(7,22,52,0.82);
+  --border-glow: rgba(22,139,255,0.45);
+  --text-main: #EAF4FF;
+  --text-muted: #8CCBFF;
+  --red-holo: rgba(239,68,68,0.25);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: 'Share Tech Mono', monospace;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100dvh;
+  background-color: var(--bg-deep);
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(22,139,255,0.08) 0%, transparent 70%),
+    linear-gradient(rgba(22,139,255,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(22,139,255,0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px, 24px 24px;
+  color: var(--text-main);
+  overflow: hidden;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ================= TOP BAR ================= */
+
+.top-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.2fr auto auto auto auto;
+  gap: 8px;
+  height: 56px;
+  flex-shrink: 0;
+}
+
+.stat-card {
+  background: var(--panel-bg);
+  border: 1px solid var(--border-glow);
+  box-shadow: inset 0 0 12px rgba(22,139,255,0.12), 0 0 8px rgba(22,139,255,0.15);
+  clip-path: polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
+  padding: 6px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+}
+
+.stat-label {
+  font-size: 0.68rem;
+  color: var(--holo-cyan);
+  letter-spacing: 1px;
+  text-shadow: 0 0 6px rgba(22,139,255,0.6);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stat-value {
+  font-family: 'Orbitron',sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  margin-top: 2px;
+  color: white;
+  text-shadow: 0 0 8px rgba(22,139,255,0.8);
+}
+
+.status-pill {
+  clip-path: polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  border: 1px solid #ef4444;
+  background: var(--red-holo);
+  color: #fca5a5;
+  white-space: nowrap;
+}
+
+.status-pill.connected {
+  border-color: var(--holo-cyan);
+  background: rgba(22,139,255,0.18);
+  color: var(--holo-cyan);
+  box-shadow: inset 0 0 12px rgba(22,139,255,0.35),0 0 10px rgba(22,139,255,0.3);
+  text-shadow: 0 0 6px var(--holo-cyan);
+}
+
+.btn-settings {
+  background: rgba(49,91,255,0.2);
+  border: 1px solid var(--holo-purple);
+  color: #DCEBFF;
+  clip-path: polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
+  padding: 0 14px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  box-shadow: 0 0 10px rgba(49,91,255,0.25);
+  white-space: nowrap;
+}
+
+.btn-settings:active {
+  transform: scale(0.96);
+  background: rgba(49,91,255,0.45);
+}
+
+/* ================= MAIN GRID ================= */
+
+.main-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 0.95fr 1.05fr;
+  grid-template-areas:
+    "drive actuators"
+    "monitor monitor";
+  gap: 8px;
+  min-height: 0;
+}
+
+.drive-panel {
+  grid-area: drive;
+}
+
+.panel {
+  background: var(--panel-bg);
+  border: 1px solid var(--border-glow);
+  box-shadow: inset 0 0 16px rgba(22,139,255,0.08),0 0 10px rgba(22,139,255,0.1);
+  clip-path: polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  backdrop-filter: blur(4px);
+}
+
+.panel-title {
+  font-family: 'Orbitron',sans-serif;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--holo-cyan);
+  text-align: center;
+  margin-bottom: 6px;
+  letter-spacing: 1.2px;
+  text-shadow: 0 0 6px rgba(22,139,255,0.5);
+  flex-shrink: 0;
+}
+
+/* ================= SPEED ================= */
+
+.speed-box {
+  background: rgba(22,139,255,0.06);
+  border: 1px solid rgba(22,139,255,0.3);
+  border-radius: 6px;
+  padding: 5px 8px;
+  margin-bottom: 6px;
+  flex-shrink: 0;
+}
+
+.speed-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  color: var(--holo-cyan);
+  margin-bottom: 3px;
+  font-weight: 700;
+}
+
+.speed-label span:last-child {
+  font-family: 'Orbitron',sans-serif;
+  color: #DCEBFF;
+  text-shadow: 0 0 6px var(--holo-purple);
+}
+
+input[type="range"].holo-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  background: rgba(22,139,255,0.2);
+  border-radius: 3px;
+  outline: none;
+  border: 1px solid rgba(22,139,255,0.4);
+}
+
+input[type="range"].holo-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--holo-cyan);
+  border: 2px solid white;
+  box-shadow: 0 0 10px var(--holo-cyan),0 0 16px var(--holo-purple);
+  cursor: pointer;
+}
+
+/* ================= DRIVE BUTTONS ================= */
+
+.drive-buttons {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.btn-purple {
+  flex: 1;
+  background: linear-gradient(135deg,rgba(25,64,190,0.42),rgba(22,139,255,0.15));
+  border: 1px solid rgba(120,175,255,0.7);
+  box-shadow: inset 0 0 15px rgba(49,91,255,0.35),0 0 10px rgba(25,64,190,0.3);
+  clip-path: polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
+  color: white;
+  font-family: 'Orbitron',sans-serif;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-shadow: 0 0 8px rgba(22,139,255,0.8);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all 0.08s ease;
+  touch-action: none;
+}
+
+.btn-purple:active,
+.btn-purple.pressed {
+  background: linear-gradient(135deg,rgba(22,139,255,0.45),rgba(49,91,255,0.65));
+  border-color: var(--holo-cyan);
+  box-shadow: inset 0 0 22px rgba(22,139,255,0.7),0 0 18px rgba(22,139,255,0.6);
+  transform: scale(0.97);
+}
+
+/* ================= CHART & SERIAL ================= */
+
+.center-col {
+  grid-area: monitor;
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  min-height: 0;
+}
+
+.chart-panel {
+  flex: 1.15;
+  min-height: 0;
+}
+
+.chart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+  font-size: 0.72rem;
+}
+
+.chart-header span:first-child {
+  font-family: 'Orbitron',sans-serif;
+  color: var(--holo-cyan);
+  font-weight: 700;
+  text-shadow: 0 0 6px rgba(22,139,255,0.5);
+}
+
+.chart-header span:last-child {
+  color: #78AFFF;
+  font-size: 0.7rem;
+}
+
+.chart-wrapper {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+}
+
+.serial-panel {
+  flex: 0.85;
+  min-height: 0;
+}
+
+.serial-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+  font-size: 0.72rem;
+}
+
+.serial-header span {
+  font-family: 'Orbitron',sans-serif;
+  color: var(--holo-cyan);
+  font-weight: 700;
+  text-shadow: 0 0 6px rgba(22,139,255,0.5);
+}
+
+.serial-clear {
+  color: #78AFFF;
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: 0.7rem;
+  background: none;
+  border: none;
+}
+
+#serialBox {
+  flex: 1;
+  background: rgba(2,6,18,0.85);
+  border: 1px solid rgba(22,139,255,0.25);
+  padding: 6px 8px;
+  font-family: 'Share Tech Mono',monospace;
+  font-size: 0.74rem;
+  color: var(--holo-cyan);
+  overflow-y: auto;
+  line-height: 1.35;
+  text-shadow: 0 0 4px rgba(22,139,255,0.4);
+}
+
+/* ================= SERVO & STEERING ================= */
+
+.right-col {
+  grid-area: actuators;
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  min-height: 0;
+}
+
+.servo-panel {
+  flex: 1.35;
+  min-height: 0;
+}
+
+.servo-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  min-height: 0;
+}
+
+.servo-subcol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+
+.servo-label {
+  font-family: 'Orbitron',sans-serif;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--holo-cyan);
+  text-align: center;
+  text-shadow: 0 0 5px rgba(22,139,255,0.5);
+  flex-shrink: 0;
+}
+
+.steer-panel {
+  flex: 0.85;
+  min-height: 0;
+}
+
+.steer-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* ================= MODAL SETTINGS ================= */
+
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(2,6,18,0.88);
+  backdrop-filter: blur(7px);
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 15px;
+}
+
+.modal-box {
+  background: #081224;
+  border: 1px solid var(--holo-cyan);
+  box-shadow: 0 0 25px rgba(22,139,255,0.35);
+  clip-path: polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);
+  padding: 18px;
+  width: 90%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modal-box h3 {
+  font-family: 'Orbitron',sans-serif;
+  font-size: 0.9rem;
+  color: var(--holo-cyan);
+  text-shadow: 0 0 6px var(--holo-cyan);
+  margin-bottom: 4px;
+}
+
+.modal-box label {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.modal-box input {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid var(--border-glow);
+  background: rgba(0,0,0,0.6);
+  color: var(--holo-cyan);
+  font-size: 0.85rem;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.modal-box input:focus {
+  border-color: var(--holo-cyan);
+  box-shadow: 0 0 8px rgba(22,139,255,0.3);
+}
+
+.wifi-box {
+  background: rgba(22,139,255,0.08);
+  border: 1px solid var(--border-glow);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  clip-path: polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);
+}
+
+.wifi-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  gap: 8px;
+}
+
+#wifiSSID {
+  color: var(--holo-cyan);
+  font-family: 'Orbitron',sans-serif;
+  font-size: 0.72rem;
+  font-weight: bold;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.btn-wifi-reset {
+  padding: 11px;
+  background: rgba(239,68,68,0.15);
+  border: 1px solid rgba(239,68,68,0.7);
+  color: #fca5a5;
+  font-weight: bold;
+  cursor: pointer;
+  font-size: 0.75rem;
+}
+
+.btn-wifi-reset:active {
+  background: rgba(239,68,68,0.4);
+}
+
+.modal-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.modal-actions button {
+  min-height: 42px;
+}
+
+/* ================= LANDSCAPE ================= */
+
+@media (max-height:450px) {
+  body {
+    padding: 5px;
+    gap: 5px;
+  }
+
+  .top-bar {
+    height: 44px;
+    gap: 5px;
+  }
+
+  .stat-card {
+    padding: 3px 8px;
+  }
+
+  .stat-label {
+    font-size: 0.56rem;
+  }
+
+  .stat-value {
+    font-size: 0.82rem;
+    margin-top: 0;
+  }
+
+  .status-pill,
+  .btn-settings {
+    padding: 0 8px;
+    font-size: 0.65rem;
+  }
+
+  .main-grid,
+  .center-col,
+  .right-col {
+    gap: 5px;
+  }
+
+  .panel {
+    padding: 5px;
+  }
+
+  .panel-title,
+  .servo-label {
+    font-size: 0.6rem;
+    margin-bottom: 3px;
+  }
+
+  .speed-box {
+    padding: 3px 6px;
+    margin-bottom: 4px;
+  }
+
+  .speed-label {
+    font-size: 0.6rem;
+    margin-bottom: 2px;
+  }
+
+  .btn-purple {
+    font-size: 0.76rem;
+  }
+
+  .drive-buttons,
+  .servo-grid,
+  .steer-grid {
+    gap: 4px;
+  }
+
+  #serialBox {
+    font-size: 0.64rem;
+    padding: 4px 6px;
+  }
+}
+
+/* ================= RESPONSIVE HP ================= */
+
+@media screen and (max-width:768px) {
+  html,
+  body {
+    width: 100%;
+    min-height: 100%;
+    height: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    display: block;
+    padding: 10px;
+  }
+
+  body {
+    min-height: 100vh;
+  }
+
+  .top-bar {
+    height: auto;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .stat-card {
+    min-height: 66px;
+    padding: 9px;
+  }
+
+  .stat-label {
+    font-size: 0.72rem;
+  }
+
+  .stat-value {
+    font-size: 1rem;
+  }
+
+  .status-pill {
+    min-height: 42px;
+    padding: 7px 8px;
+    font-size: 0.68rem;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .btn-settings {
+    min-height: 42px;
+    justify-content: center;
+    padding: 7px 8px;
+    font-size: 0.68rem;
+    white-space: normal;
+  }
+
+  .main-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: auto;
+  }
+
+  .panel {
+    min-height: auto;
+    padding: 12px;
+  }
+
+  .panel-title {
+    font-size: 0.82rem;
+    margin-bottom: 10px;
+  }
+
+  .drive-panel {
+    min-height: 190px;
+  }
+
+  .speed-box {
+    padding: 9px;
+    margin-bottom: 10px;
+  }
+
+  .speed-label {
+    font-size: 0.78rem;
+    margin-bottom: 8px;
+  }
+
+  input[type="range"].holo-slider {
+    height: 9px;
+  }
+
+  .drive-buttons {
+    flex-direction: row;
+    gap: 8px;
+    min-height: 55px;
+  }
+
+  .btn-purple {
+    min-height: 48px;
+    padding: 9px 8px;
+    font-size: 0.78rem;
+  }
+
+  .right-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: auto;
+  }
+
+  .servo-panel,
+  .steer-panel {
+    min-height: 125px;
+  }
+
+  .servo-grid {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 10px;
+  }
+
+  .servo-subcol {
+    gap: 8px;
+  }
+
+  .servo-label {
+    font-size: 0.75rem;
+    margin-bottom: 3px;
+  }
+
+  .steer-grid {
+    min-height: 55px;
+    gap: 8px;
+  }
+
+  .center-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: auto;
+  }
+
+  .chart-panel {
+    min-height: 280px;
+  }
+
+  .chart-header {
+    flex-wrap: wrap;
+    gap: 5px;
+    font-size: 0.75rem;
+  }
+
+  .chart-wrapper {
+    height: 220px;
+    min-height: 220px;
+    flex: none;
+  }
+
+  .serial-panel {
+    min-height: 240px;
+  }
+
+  .serial-header {
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 0.72rem;
+  }
+
+  #serialBox {
+    min-height: 170px;
+    max-height: 230px;
+    font-size: 0.72rem;
+  }
+
+  .modal-box {
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+}
+
+@media screen and (max-width:380px) {
+  html,
+  body {
+    padding: 7px;
+  }
+
+  .top-bar {
+    gap: 6px;
+  }
+
+  .stat-card {
+    padding: 7px;
+  }
+
+  .stat-label {
+    font-size: 0.64rem;
+  }
+
+  .stat-value {
+    font-size: 0.9rem;
+  }
+
+  .btn-purple {
+    font-size: 0.7rem;
+    letter-spacing: 0;
+  }
+
+  .chart-header span:last-child {
+    font-size: 0.62rem;
+  }
+}
+</style>
+</head>
+
+<body oncontextmenu="return false;">
+
+<!-- ================= TOP BAR ================= -->
+
+<div class="top-bar">
+
+  <div class="stat-card">
+    <div class="stat-label">🌡️ SUHU</div>
+    <div class="stat-value" id="valSuhu">-- °C</div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">🕒 WAKTU RTC</div>
+    <div class="stat-value" id="valWaktu">--:--:--</div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">💾 SD CARD</div>
+    <div class="stat-value" id="valSD">Menunggu...</div>
+  </div>
+
+  <div class="status-pill" id="brokerStatus">
+    Broker Terputus
+  </div>
+
+  <div class="status-pill" id="firebaseStatus">
+    Firebase Menunggu
+  </div>
+
+  <button class="btn-settings" id="fullscreenButton" onclick="toggleFullscreen()">
+    ⛶ LAYAR PENUH
+  </button>
+
+  <button class="btn-settings" onclick="bukaModal()">
+    ⚙️ PENGATURAN
+  </button>
+
+</div>
+
+<!-- ================= MAIN GRID ================= -->
+
+<div class="main-grid">
+
+  <!-- DRIVE -->
+
+  <div class="panel drive-panel">
+
+    <div class="panel-title">THRUST & DRIVE</div>
+
+    <div class="speed-box">
+
+      <div class="speed-label">
+        <span>⚡ SPEED PWM</span>
+        <span id="lblSpeed">200 (78%)</span>
+      </div>
+
+      <input
+        type="range"
+        class="holo-slider"
+        id="speedSlider"
+        min="0"
+        max="255"
+        value="200"
+        oninput="ubahKecepatan(this.value)"
+      >
+
+    </div>
+
+    <div class="drive-buttons">
+
+      <button class="btn-purple"
+        onmousedown="kirimArah('MAJU')"
+        onmouseup="kirimArah('STOP')"
+        onmouseleave="kirimArah('STOP')"
+        ontouchstart="kirimArah('MAJU',event)"
+        ontouchend="kirimArah('STOP',event)"
+        ontouchcancel="kirimArah('STOP',event)">
+        ▲ MAJU
+      </button>
+
+      <button class="btn-purple"
+        onmousedown="kirimArah('MUNDUR')"
+        onmouseup="kirimArah('STOP')"
+        onmouseleave="kirimArah('STOP')"
+        ontouchstart="kirimArah('MUNDUR',event)"
+        ontouchend="kirimArah('STOP',event)"
+        ontouchcancel="kirimArah('STOP',event)">
+        ▼ MUNDUR
+      </button>
+
+    </div>
+
+  </div>
+
+  <!-- GRAFIK DAN SERIAL -->
+
+  <div class="center-col">
+
+    <div class="panel chart-panel">
+
+      <div class="chart-header">
+        <span>📈 GRAFIK SUHU</span>
+        <span id="topicLabel">ID: mobil_aksara</span>
+      </div>
+
+      <div class="chart-wrapper">
+        <canvas id="tempChart"></canvas>
+      </div>
+
+    </div>
+
+    <div class="panel serial-panel">
+
+      <div class="serial-header">
+        <span>💻 SERIAL MONITOR ESP32</span>
+        <button class="serial-clear" onclick="bersihkanSerial()">
+          Bersihkan
+        </button>
+      </div>
+
+      <div id="serialBox"></div>
+
+    </div>
+
+  </div>
+
+  <!-- SERVO DAN BELOK -->
+
+  <div class="right-col">
+
+    <div class="panel servo-panel">
+
+      <div class="servo-grid">
+
+        <div class="servo-subcol">
+
+          <div class="servo-label" id="lblServo1">
+            SERVO 1 (15°)
+          </div>
+
+          <button class="btn-purple" onclick="gerakServo(1,5)">
+            ▲ NAIK
+          </button>
+
+          <button class="btn-purple" onclick="gerakServo(1,-5)">
+            ▼ TURUN
+          </button>
+
+        </div>
+
+        <div class="servo-subcol">
+
+          <div class="servo-label" id="lblServo2">
+            SERVO 2 (15°)
+          </div>
+
+          <button class="btn-purple" onclick="gerakServo(2,5)">
+            ▲ BUKA
+          </button>
+
+          <button class="btn-purple" onclick="gerakServo(2,-5)">
+            ▼ TUTUP
+          </button>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <div class="panel steer-panel">
+
+      <div class="panel-title">BELOK MOBIL</div>
+
+      <div class="steer-grid">
+
+        <button class="btn-purple"
+          onmousedown="kirimArah('KIRI')"
+          onmouseup="kirimArah('STOP')"
+          onmouseleave="kirimArah('STOP')"
+          ontouchstart="kirimArah('KIRI',event)"
+          ontouchend="kirimArah('STOP',event)"
+          ontouchcancel="kirimArah('STOP',event)">
+          ◀ KIRI
+        </button>
+
+        <button class="btn-purple"
+          onmousedown="kirimArah('KANAN')"
+          onmouseup="kirimArah('STOP')"
+          onmouseleave="kirimArah('STOP')"
+          ontouchstart="kirimArah('KANAN',event)"
+          ontouchend="kirimArah('STOP',event)"
+          ontouchcancel="kirimArah('STOP',event)">
+          KANAN ▶
+        </button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<!-- ================= MODAL PENGATURAN ================= -->
+
+<div class="modal-overlay" id="modalSettings">
+
+  <div class="modal-box">
+
+    <h3>⚙️ PENGATURAN KONEKSI</h3>
+
+    <div>
+      <label>Host Broker MQTT</label>
+      <input
+        type="text"
+        id="inputBroker"
+        value="broker.hivemq.com"
+        autocomplete="off"
+      >
+    </div>
+
+    <div>
+      <label>Nama Mobil (Topik)</label>
+      <input
+        type="text"
+        id="inputTopic"
+        value="mobil_aksara"
+        autocomplete="off"
+      >
+    </div>
+
+    <!-- WIFI ROBOT -->
+
+    <div class="wifi-box">
+
+      <div class="wifi-header">
+        <span>📶 WiFi Robot</span>
+        <span id="wifiSSID">Menunggu...</span>
+      </div>
+
+      <button class="btn-wifi-reset" onclick="lupakanWifi()">
+        LUPAKAN WIFI (WIFI MANAGER)
+      </button>
+
+    </div>
+
+    <div class="modal-actions">
+
+      <button class="btn-purple"
+        style="padding:10px;"
+        onclick="simpanPengaturan()">
+        HUBUNGKAN
+      </button>
+
+      <button class="btn-settings"
+        style="padding:10px 14px;"
+        onclick="tutupModal()">
+        BATAL
+      </button>
+
+    </div>
+
+  </div>
+
+</div>
+
+<!-- ================= JAVASCRIPT ================= -->
+
+<script>
+
+let client = null;
+
+let brokerHost = "broker.hivemq.com";
+let namaMobil = "mobil_aksara";
+
+let sudutServo1 = 15;
+let sudutServo2 = 15;
+
+let lastSpeedSent = 0;
+let speedTimer = null;
+
+// ================= GRAFIK SUHU =================
+
+const ctx = document.getElementById('tempChart').getContext('2d');
+
+const tempChart = new Chart(ctx, {
+
+  type: 'line',
+
+  data: {
+    labels: [],
+
+    datasets: [{
+      label: 'Suhu (°C)',
+      data: [],
+      borderColor: '#168BFF',
+      backgroundColor: 'rgba(22,139,255,0.15)',
+      borderWidth: 2,
+      tension: 0.35,
+      fill: true,
+      pointRadius: 2.5,
+      pointBackgroundColor: '#315BFF'
+    }]
+  },
+
+  options: {
+
+    responsive: true,
+    maintainAspectRatio: false,
+
+    plugins: {
+      legend: {
+        display: false
+      }
+    },
+
+    scales: {
+
+      x: {
+        ticks: {
+          color: '#8CCBFF',
+          font: {
+            size: 9,
+            family: 'Share Tech Mono'
+          },
+          maxTicksLimit: 6
+        },
+
+        grid: {
+          color: 'rgba(22,139,255,0.1)'
+        }
+      },
+
+      y: {
+        ticks: {
+          color: '#8CCBFF',
+          font: {
+            size: 9,
+            family: 'Share Tech Mono'
+          }
+        },
+
+        grid: {
+          color: 'rgba(22,139,255,0.1)'
+        }
+      }
+
+    }
+
+  }
+
+});
+
+// ================= SERIAL MONITOR =================
+
+function tambahLog(teks) {
+
+  const box = document.getElementById("serialBox");
+
+  const now = new Date();
+
+  const jam = now.toTimeString()
+    .split(' ')[0]
+    .replace(/:/g,'.');
+
+  const baris = document.createElement("div");
+
+  baris.textContent = `[${jam}] > ${teks}`;
+
+  box.appendChild(baris);
+
+  while (box.children.length > 150) {
+    box.removeChild(box.firstChild);
+  }
+
+  box.scrollTop = box.scrollHeight;
+
+}
+
+function bersihkanSerial() {
+  document.getElementById("serialBox").innerHTML = "";
+}
+
+// ================= MODAL =================
+
+function bukaModal() {
+
+  document.getElementById("inputBroker").value = brokerHost;
+
+  document.getElementById("inputTopic").value = namaMobil;
+
+  document.getElementById("modalSettings").style.display = "flex";
+
+}
+
+function tutupModal() {
+
+  document.getElementById("modalSettings").style.display = "none";
+
+}
+
+function simpanPengaturan() {
+
+  const b = document.getElementById("inputBroker").value.trim();
+
+  const t = document.getElementById("inputTopic").value.trim();
+
+  if (!b || !t) {
+    alert("Broker dan Nama Mobil wajib diisi!");
+    return;
+  }
+
+  if (!/^[a-zA-Z0-9_-]+$/.test(t)) {
+    alert("Nama topik hanya boleh berisi huruf, angka, _ dan -");
+    return;
+  }
+
+  brokerHost = b;
+  namaMobil = t;
+
+  document.getElementById("topicLabel").innerText = `ID: ${namaMobil}`;
+
+  document.getElementById("wifiSSID").innerText = "Menunggu...";
+
+  tutupModal();
+
+  mulaiKoneksiMQTT();
+
+}
+
+// ================= FULLSCREEN =================
+
+function toggleFullscreen() {
+
+  if (!document.fullscreenElement) {
+
+    document.documentElement.requestFullscreen()
+      .then(() => {
+        tambahLog("Mode layar penuh aktif.");
+      })
+      .catch(err => {
+        tambahLog("Fullscreen gagal: " + err.message);
+      });
+
+  } else {
+
+    document.exitFullscreen();
+
+  }
+
+}
+
+document.addEventListener("fullscreenchange", () => {
+
+  const btn = document.getElementById("fullscreenButton");
+
+  if (document.fullscreenElement) {
+    btn.innerHTML = "⛶ KELUAR LAYAR PENUH";
+  } else {
+    btn.innerHTML = "⛶ LAYAR PENUH";
+  }
+
+});
+
+// ================= WIFI ROBOT =================
+
+function lupakanWifi() {
+
+  if (!client || !client.connected) {
+    alert("Broker MQTT belum terhubung!");
+    return;
+  }
+
+  const konfirmasi = confirm(
+    "Yakin ingin melupakan konfigurasi WiFi robot? ESP32 akan menjalankan WiFi Manager kembali."
+  );
+
+  if (!konfirmasi) return;
+
+  client.publish(
+    `${namaMobil}/wifi/reset`,
+    "RESET",
+    { qos: 1 }
+  );
+
+  tambahLog("Perintah reset WiFi dikirim ke ESP32.");
+
+}
+
+// ================= KONEKSI MQTT =================
+
+function mulaiKoneksiMQTT() {
+
+  if (client) {
+    client.removeAllListeners();
+    client.end(true);
+    client = null;
+  }
+
+  const brokerEl = document.getElementById("brokerStatus");
+
+  brokerEl.innerText = "Menghubungkan...";
+
+  brokerEl.classList.remove("connected");
+
+  tambahLog(`Menghubungkan ke ${brokerHost} (topik: ${namaMobil}/...)`);
+
+  const url = `wss://${brokerHost}:8884/mqtt`;
+
+  const clientId = "AksaraHolo_" +
+    namaMobil + "_" +
+    Math.random().toString(16).substr(2,6);
+
+  client = mqtt.connect(url, {
+
+    clientId: clientId,
+
+    reconnectPeriod: 3000,
+
+    connectTimeout: 10000,
+
+    clean: true
+
+  });
+
+  client.on("connect", () => {
+
+    brokerEl.innerText = "Broker Terhubung";
+
+    brokerEl.classList.add("connected");
+
+    tambahLog(`HOLO-LINK AKTIF! Subscribed: ${namaMobil}/#`);
+
+    client.subscribe(`${namaMobil}/suhu`);
+    client.subscribe(`${namaMobil}/waktu`);
+    client.subscribe(`${namaMobil}/sd`);
+    client.subscribe(`${namaMobil}/firebase`);
+    client.subscribe(`${namaMobil}/serial`);
+    client.subscribe(`${namaMobil}/wifi`);
+
+  });
+
+  // ================= PESAN MQTT =================
+
+  client.on("message", (topic,message) => {
+
+    const val = message.toString();
+
+    // SUHU
+
+    if (topic === `${namaMobil}/suhu`) {
+
+      document.getElementById("valSuhu").innerText = `${val} °C`;
+
+      const angkaSuhu = parseFloat(val);
+
+      if (!isNaN(angkaSuhu)) {
+
+        const labelWaktu =
+          document.getElementById("valWaktu").innerText !== "--:--:--"
+          ? document.getElementById("valWaktu").innerText
+          : new Date().toTimeString().split(' ')[0];
+
+        tempChart.data.labels.push(labelWaktu);
+
+        tempChart.data.datasets[0].data.push(angkaSuhu);
+
+        if (tempChart.data.labels.length > 15) {
+
+          tempChart.data.labels.shift();
+
+          tempChart.data.datasets[0].data.shift();
+
+        }
+
+        tempChart.update('none');
+
+      }
+
+    }
+
+    // WAKTU RTC
+
+    else if (topic === `${namaMobil}/waktu`) {
+
+      document.getElementById("valWaktu").innerText = val;
+
+    }
+
+    // SD CARD
+
+    else if (topic === `${namaMobil}/sd`) {
+
+      document.getElementById("valSD").innerText = val;
+
+    }
+
+    // FIREBASE
+
+    else if (topic === `${namaMobil}/firebase`) {
+
+      const fbEl = document.getElementById("firebaseStatus");
+
+      fbEl.innerText = `Firebase ${val}`;
+
+      if (
+        val.toLowerCase().includes("ok") ||
+        val.toLowerCase().includes("terhubung")
+      ) {
+
+        fbEl.classList.add("connected");
+
+      } else {
+
+        fbEl.classList.remove("connected");
+
+      }
+
+    }
+
+    // SERIAL ESP32
+
+    else if (topic === `${namaMobil}/serial`) {
+
+      tambahLog(val);
+
+    }
+
+    // WIFI ROBOT
+
+    else if (topic === `${namaMobil}/wifi`) {
+
+      document.getElementById("wifiSSID").innerText = val;
+
+      tambahLog(`WiFi Robot: ${val}`);
+
+    }
+
+  });
+
+  // KONEKSI TERPUTUS
+
+  client.on("close", () => {
+
+    brokerEl.innerText = "Broker Terputus";
+
+    brokerEl.classList.remove("connected");
+
+  });
+
+  // ERROR
+
+  client.on("error", (err) => {
+
+    tambahLog(`Error MQTT: ${err.message}`);
+
+  });
+
+  // RECONNECT
+
+  client.on("reconnect", () => {
+
+    brokerEl.innerText = "Menghubungkan...";
+
+    brokerEl.classList.remove("connected");
+
+  });
+
+}
+
+// ================= KECEPATAN PWM =================
+
+function ubahKecepatan(nilai) {
+
+  const persen = Math.round((nilai / 255) * 100);
+
+  document.getElementById("lblSpeed").innerText =
+    `${nilai} (${persen}%)`;
+
+  const sekarang = Date.now();
+
+  if (sekarang - lastSpeedSent > 60) {
+
+    lastSpeedSent = sekarang;
+
+    if (client && client.connected) {
+
+      client.publish(
+        `${namaMobil}/kecepatan`,
+        nilai.toString()
+      );
+
+    }
+
+  } else {
+
+    clearTimeout(speedTimer);
+
+    speedTimer = setTimeout(() => {
+
+      lastSpeedSent = Date.now();
+
+      if (client && client.connected) {
+
+        client.publish(
+          `${namaMobil}/kecepatan`,
+          nilai.toString()
+        );
+
+      }
+
+    }, 65);
+
+  }
+
+}
+
+// ================= KONTROL GERAK =================
+
+function kirimArah(perintah,e) {
+
+  if (e) e.preventDefault();
+
+  if (!client || !client.connected) return;
+
+  client.publish(
+    `${namaMobil}/arah`,
+    perintah
+  );
+
+}
+
+// ================= KONTROL SERVO =================
+
+function gerakServo(nomor,delta) {
+
+  if (nomor === 1) {
+
+    sudutServo1 = Math.max(
+      0,
+      Math.min(180,sudutServo1 + delta)
+    );
+
+    document.getElementById("lblServo1").innerText =
+      `SERVO 1 (${sudutServo1}°)`;
+
+    if (client && client.connected) {
+
+      client.publish(
+        `${namaMobil}/lengan`,
+        sudutServo1.toString()
+      );
+
+    }
+
+  } else {
+
+    sudutServo2 = Math.max(
+      0,
+      Math.min(180,sudutServo2 + delta)
+    );
+
+    document.getElementById("lblServo2").innerText =
+      `SERVO 2 (${sudutServo2}°)`;
+
+    if (client && client.connected) {
+
+      client.publish(
+        `${namaMobil}/capit`,
+        sudutServo2.toString()
+      );
+
+    }
+
+  }
+
+}
+
+// ================= INISIALISASI =================
+
+window.onload = () => {
+
+  tambahLog("AKSARA HOLO-HUD dimulai.");
+
+  mulaiKoneksiMQTT();
+
+};
+
+</script>
+
+</body>
+</html>
